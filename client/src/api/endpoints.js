@@ -23,6 +23,11 @@ const API_ENDPOINTS = {
     EXTRACT_GUEST_DOCUMENT: "gpt/guest/documents/extract",
     SEND_MESSAGE: "gpt/chat",
     SEND_GUEST_MESSAGE: "gpt/guest/chat",
+    SEND_SELECTION_FOLLOWUP: (id) =>
+      `gpt/conversations/${id}/selection-followup`,
+    SAVE_SELECTION_FOLLOWUP: (id) =>
+      `gpt/conversations/${id}/selection-followup/save`,
+    SEND_GUEST_SELECTION_FOLLOWUP: "gpt/guest/selection-followup",
   },
 };
 

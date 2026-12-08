@@ -190,3 +190,31 @@ export async function startGuestMessage(messages, model, documentText, onText) {
     onText,
   );
 }
+
+export async function startSelectionFollowup(
+  conversationId,
+  payload,
+  onText,
+) {
+  return streamMessage(
+    API_ENDPOINTS.CONVERSATION.SEND_SELECTION_FOLLOWUP(conversationId),
+    payload,
+    onText,
+  );
+}
+
+export async function startGuestSelectionFollowup(payload, onText) {
+  return streamMessage(
+    API_ENDPOINTS.CONVERSATION.SEND_GUEST_SELECTION_FOLLOWUP,
+    payload,
+    onText,
+  );
+}
+
+export async function saveSelectionFollowup(conversationId, exchange) {
+  const response = await api.post(
+    API_ENDPOINTS.CONVERSATION.SAVE_SELECTION_FOLLOWUP(conversationId),
+    exchange,
+  );
+  return response.data;
+}

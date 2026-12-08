@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import rehypeKatex from "rehype-katex";
 import remarkGfm from "remark-gfm";
@@ -19,8 +19,7 @@ const modelNames = {
   groq: "Groq",
   gemini: "Gemini",
   glm: "Dots Studio",
-  apodex: "Apodex 1.1 Mini",
-  nemotron: "Nemotron 3 Super 120B",
+  nemotron: "Nemotron 3.5 Super VL",
   leanstral: "Leanstral 1.5",
 };
 
@@ -223,11 +222,162 @@ function CodeBlock({ children, className }) {
   );
 }
 
+// Defined once, outside the component, so React keeps the same component
+// types between renders instead of remounting every heading, table and code block.
+const remarkPlugins = [
+  remarkGfm,
+  remarkMath,
+  remarkTerminateMathComments,
+  remarkBreakTags,
+];
+const rehypePlugins = [rehypeKatex];
+
+const markdownComponents = {
+  h1: ({ ...props }) => (
+    <h1
+      className="mt-7 mb-3 text-[24px] font-bold leading-tight tracking-[-0.02em] text-neutral-900 first:mt-0 dark:!text-white"
+      {...props}
+    />
+  ),
+  h2: ({ ...props }) => (
+    <h2
+      className="mt-6 mb-2.5 border-b border-neutral-200 pb-1.5 text-[19px] font-bold leading-snug tracking-[-0.015em] text-neutral-900 first:mt-0 dark:!text-white dark:border-neutral-700"
+      {...props}
+    />
+  ),
+  h3: ({ ...props }) => (
+    <h3
+      className="mt-4 mb-2 text-[16px] font-bold leading-snug tracking-[-0.01em] text-neutral-800 first:mt-0 dark:!text-[#e5e5e5]"
+      {...props}
+    />
+  ),
+  p: ({ ...props }) => (
+    <p
+      className="my-2.5 text-[15.5px] leading-[1.7] text-neutral-800 first:mt-0 last:mb-0 dark:!text-[#ececec]"
+      {...props}
+    />
+  ),
+  strong: ({ ...props }) => (
+    <strong
+      className="font-semibold text-neutral-900 dark:!text-white"
+      {...props}
+    />
+  ),
+  ul: ({ ...props }) => (
+    <ul
+      className="my-2.5 space-y-1 pl-6 list-disc text-[15.5px] leading-[1.7] text-neutral-800 marker:text-neutral-400 dark:!text-[#ececec] dark:marker:!text-neutral-500"
+      {...props}
+    />
+  ),
+  ol: ({ ...props }) => (
+    <ol
+      className="my-2.5 space-y-1 pl-6 list-decimal text-[15.5px] leading-[1.7] text-neutral-800 marker:text-neutral-400 dark:!text-[#ececec] dark:marker:!text-neutral-500"
+      {...props}
+    />
+  ),
+  li: ({ ...props }) => <li className="pl-1" {...props} />,
+  table: ({ children, ...props }) => (
+    <div className="my-5 w-full max-w-full overflow-hidden rounded-xl border border-neutral-300 bg-white shadow-xs dark:border-neutral-800 dark:bg-[#141414]">
+      <div className="table-scroll w-full overflow-x-auto">
+        <table
+          className="w-full min-w-full border-collapse text-left text-[14px]"
+          {...props}
+        >
+          {children}
+        </table>
+      </div>
+    </div>
+  ),
+  thead: ({ children, ...props }) => (
+    <thead
+      className="border-b border-neutral-300 bg-neutral-50/90 text-neutral-800 dark:border-neutral-800 dark:bg-neutral-900/60 dark:text-neutral-200"
+      {...props}
+    >
+      {children}
+    </thead>
+  ),
+  th: ({ children, ...props }) => (
+    <th
+      className="px-4 py-3 text-left text-[12px] font-semibold tracking-wider text-neutral-600 uppercase dark:text-neutral-300 first:pl-5 last:pr-5 select-none"
+      {...props}
+    >
+      {children}
+    </th>
+  ),
+  tbody: ({ children, ...props }) => (
+    <tbody
+      className="divide-y divide-neutral-300 dark:divide-neutral-800"
+      {...props}
+    >
+      {children}
+    </tbody>
+  ),
+  tr: ({ children, ...props }) => (
+    <tr
+      className="transition-colors duration-150 hover:bg-neutral-50/80 odd:bg-transparent even:bg-neutral-50/35 dark:hover:bg-neutral-800/40 dark:even:bg-neutral-900/30"
+      {...props}
+    >
+      {children}
+    </tr>
+  ),
+  td: ({ children, ...props }) => (
+    <td
+      className="px-4 py-3 text-[13.5px] leading-relaxed text-neutral-700 dark:text-neutral-300 align-middle first:pl-5 last:pr-5 tabular-nums"
+      {...props}
+    >
+      {children}
+    </td>
+  ),
+  blockquote: ({ ...props }) => (
+    <blockquote
+      className="my-3 rounded-r-lg border-l-4 border-indigo-400 bg-neutral-50/60 py-2 pr-3 pl-4 text-neutral-700 italic dark:border-indigo-500 dark:bg-neutral-800/40 dark:text-neutral-300"
+      {...props}
+    />
+  ),
+  hr: ({ ...props }) => (
+    <hr
+      className="my-5 border-t border-neutral-200/80 dark:!border-neutral-800"
+      {...props}
+    />
+  ),
+  a: ({ ...props }) => (
+    <a
+      className="font-medium text-blue-600 underline underline-offset-3 transition hover:text-blue-700 hover:opacity-90 dark:!text-blue-400 dark:hover:!text-blue-300"
+      target="_blank"
+      rel="noreferrer"
+      {...props}
+    />
+  ),
+  code: ({ inline, className, children, ...props }) => {
+    const isMultiLine = String(children).includes("\n");
+    if (!inline && (className || isMultiLine)) {
+      return <CodeBlock className={className}>{children}</CodeBlock>;
+    }
+    return (
+      <code
+        className="inline-block rounded-md border border-neutral-300/80 bg-neutral-150/70 px-1.5 py-0.5 font-mono text-[12.5px] font-semibold text-neutral-900 shadow-2xs dark:border-neutral-700/70 dark:bg-[#28282e] dark:text-[#f4f4f4]"
+        {...props}
+      >
+        {children}
+      </code>
+    );
+  },
+};
+
 function ChatCard({ message, isPending = false }) {
   const [responseCopied, setResponseCopied] = useState(false);
   const [thinkingSeconds, setThinkingSeconds] = useState(0);
   const isUserMessage = message.role === "user";
   const content = message.content || "";
+  const markdownText = useMemo(
+    () =>
+      isUserMessage
+        ? ""
+        : normalizeMathDelimiters(
+            content.replace(/&lt;br\s*\/?&gt;/gi, "<br>"),
+          ),
+    [content, isUserMessage],
+  );
 
   useEffect(() => {
     if (!isPending || content || message.documentStatus) return undefined;
@@ -261,7 +411,10 @@ function ChatCard({ message, isPending = false }) {
       : "";
 
     return (
-      <article className="flex w-full flex-col items-end" aria-label="Your message">
+      <article
+        className="flex w-full flex-col items-end"
+        aria-label="Your message"
+      >
         {message.attachment && (
           <div className="mb-3 flex w-[min(100%,360px)] items-center gap-3 rounded-[22px] border border-neutral-200 bg-white px-4 py-3.5 text-left shadow-sm dark:border-neutral-700 dark:bg-[#2a2a2d]">
             <span
@@ -401,150 +554,11 @@ function ChatCard({ message, isPending = false }) {
               </div>
             )}
             <ReactMarkdown
-              remarkPlugins={[
-                remarkGfm,
-                remarkMath,
-                remarkTerminateMathComments,
-                remarkBreakTags,
-              ]}
-              rehypePlugins={[rehypeKatex]}
-              components={{
-                h1: ({ ...props }) => (
-                  <h1
-                    className="mt-7 mb-3 text-[24px] font-bold leading-tight tracking-[-0.02em] text-neutral-900 first:mt-0 dark:!text-white"
-                    {...props}
-                  />
-                ),
-                h2: ({ ...props }) => (
-                  <h2
-                    className="mt-6 mb-2.5 border-b border-neutral-200 pb-1.5 text-[19px] font-bold leading-snug tracking-[-0.015em] text-neutral-900 first:mt-0 dark:!text-white dark:border-neutral-700"
-                    {...props}
-                  />
-                ),
-                h3: ({ ...props }) => (
-                  <h3
-                    className="mt-4 mb-2 text-[16px] font-bold leading-snug tracking-[-0.01em] text-neutral-800 first:mt-0 dark:!text-[#e5e5e5]"
-                    {...props}
-                  />
-                ),
-                p: ({ ...props }) => (
-                  <p
-                    className="my-2.5 text-[15.5px] leading-[1.7] text-neutral-800 first:mt-0 last:mb-0 dark:!text-[#ececec]"
-                    {...props}
-                  />
-                ),
-                strong: ({ ...props }) => (
-                  <strong
-                    className="font-semibold text-neutral-900 dark:!text-white"
-                    {...props}
-                  />
-                ),
-                ul: ({ ...props }) => (
-                  <ul
-                    className="my-2.5 space-y-1 pl-6 list-disc text-[15.5px] leading-[1.7] text-neutral-800 marker:text-neutral-400 dark:!text-[#ececec] dark:marker:!text-neutral-500"
-                    {...props}
-                  />
-                ),
-                ol: ({ ...props }) => (
-                  <ol
-                    className="my-2.5 space-y-1 pl-6 list-decimal text-[15.5px] leading-[1.7] text-neutral-800 marker:text-neutral-400 dark:!text-[#ececec] dark:marker:!text-neutral-500"
-                    {...props}
-                  />
-                ),
-                li: ({ ...props }) => <li className="pl-1" {...props} />,
-                table: ({ children, ...props }) => (
-                  <div className="my-5 w-full max-w-full overflow-hidden rounded-xl border border-neutral-300 bg-white shadow-xs dark:border-neutral-800 dark:bg-[#141414]">
-                    <div className="table-scroll w-full overflow-x-auto">
-                      <table
-                        className="w-full min-w-full border-collapse text-left text-[14px]"
-                        {...props}
-                      >
-                        {children}
-                      </table>
-                    </div>
-                  </div>
-                ),
-                thead: ({ children, ...props }) => (
-                  <thead
-                    className="border-b border-neutral-300 bg-neutral-50/90 text-neutral-800 dark:border-neutral-800 dark:bg-neutral-900/60 dark:text-neutral-200"
-                    {...props}
-                  >
-                    {children}
-                  </thead>
-                ),
-                th: ({ children, ...props }) => (
-                  <th
-                    className="px-4 py-3 text-left text-[12px] font-semibold tracking-wider text-neutral-600 uppercase dark:text-neutral-300 first:pl-5 last:pr-5 select-none"
-                    {...props}
-                  >
-                    {children}
-                  </th>
-                ),
-                tbody: ({ children, ...props }) => (
-                  <tbody
-                    className="divide-y divide-neutral-300 dark:divide-neutral-800"
-                    {...props}
-                  >
-                    {children}
-                  </tbody>
-                ),
-                tr: ({ children, ...props }) => (
-                  <tr
-                    className="transition-colors duration-150 hover:bg-neutral-50/80 odd:bg-transparent even:bg-neutral-50/35 dark:hover:bg-neutral-800/40 dark:even:bg-neutral-900/30"
-                    {...props}
-                  >
-                    {children}
-                  </tr>
-                ),
-                td: ({ children, ...props }) => (
-                  <td
-                    className="px-4 py-3 text-[13.5px] leading-relaxed text-neutral-700 dark:text-neutral-300 align-middle first:pl-5 last:pr-5 tabular-nums"
-                    {...props}
-                  >
-                    {children}
-                  </td>
-                ),
-                blockquote: ({ ...props }) => (
-                  <blockquote
-                    className="my-3 rounded-r-lg border-l-4 border-indigo-400 bg-neutral-50/60 py-2 pr-3 pl-4 text-neutral-700 italic dark:border-indigo-500 dark:bg-neutral-800/40 dark:text-neutral-300"
-                    {...props}
-                  />
-                ),
-                hr: ({ ...props }) => (
-                  <hr
-                    className="my-5 border-t border-neutral-200/80 dark:!border-neutral-800"
-                    {...props}
-                  />
-                ),
-                a: ({ ...props }) => (
-                  <a
-                    className="font-medium text-blue-600 underline underline-offset-3 transition hover:text-blue-700 hover:opacity-90 dark:!text-blue-400 dark:hover:!text-blue-300"
-                    target="_blank"
-                    rel="noreferrer"
-                    {...props}
-                  />
-                ),
-                code: ({ inline, className, children, ...props }) => {
-                  const isMultiLine = String(children).includes("\n");
-                  if (!inline && (className || isMultiLine)) {
-                    return (
-                      <CodeBlock className={className}>{children}</CodeBlock>
-                    );
-                  }
-                  return (
-                    <code
-                      className="inline-block rounded-md border border-neutral-300/80 bg-neutral-150/70 px-1.5 py-0.5 font-mono text-[12.5px] font-semibold text-neutral-900 shadow-2xs dark:border-neutral-700/70 dark:bg-[#28282e] dark:text-[#f4f4f4]"
-                      {...props}
-                    >
-                      {children}
-                    </code>
-                  );
-                },
-              }}
+              remarkPlugins={remarkPlugins}
+              rehypePlugins={rehypePlugins}
+              components={markdownComponents}
             >
-              {normalizeMathDelimiters(
-                content.replace(/&lt;br\s*\/?&gt;/gi, "<br>"),
-              )}
+              {markdownText}
             </ReactMarkdown>
             {isPending && (
               <span className="ml-1 inline-block h-4 w-1.5 animate-pulse bg-neutral-400 align-middle dark:!bg-neutral-300" />
@@ -561,7 +575,9 @@ function ChatCard({ message, isPending = false }) {
                       {modelNames[message.model] || message.model} instead
                     </>
                   ) : (
-                    <>Answered by {modelNames[message.model] || message.model}</>
+                    <>
+                      Answered by {modelNames[message.model] || message.model}
+                    </>
                   )}
                 </p>
               ) : (
@@ -597,4 +613,4 @@ function ChatCard({ message, isPending = false }) {
   );
 }
 
-export default ChatCard;
+export default memo(ChatCard);

@@ -6,6 +6,7 @@ import {
 import {
   createConversation,
   saveMessage,
+  saveMessagePair,
   getMessages,
   getUserConversations,
   getUserConversation,
@@ -20,11 +21,139 @@ const MODEL_NAMES = {
   gemini: "Gemini Flash",
   groq: "GPT-oss",
   glm: "Dots_Studio",
-  apodex: "Apodex 1.1 Mini",
-  nemotron: "Nemotron 3 Super 120B",
+  nemotron: "Nemotron 3.5 Super VL",
   leanstral: "Leanstral 1.5",
 };
 import { withDocumentContext } from "../service/External/pdfService.js";
+
+const MAX_SELECTED_TEXT_LENGTH = 12000;
+const MAX_FOLLOWUP_QUESTION_LENGTH = 4000;
+const MAX_FOLLOWUP_HISTORY_MESSAGES = 12;
+const MAX_FOLLOWUP_HISTORY_MESSAGE_LENGTH = 5000;
+
+// Both endpoints stream text chunks and a final done event. Only the authenticated
+// endpoint accepts saveToHistory and persists a successful question/answer pair.
+function parseSelectionFollowup(body = {}) {
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return { error: "A valid follow-up request is required" };
+  }
+
+  const selectedText =
+    typeof body.selectedText === "string" ? body.selectedText.trim() : "";
+  const question =
+    typeof body.question === "string" ? body.question.trim() : "";
+  const history = body.history ?? [];
+
+  if (!selectedText) {
+    return { error: "Selected text is required" };
+  }
+  if (selectedText.length > MAX_SELECTED_TEXT_LENGTH) {
+    return { error: "Selected text must be 12,000 characters or fewer" };
+  }
+  if (!question) {
+    return { error: "A question is required" };
+  }
+  if (question.length > MAX_FOLLOWUP_QUESTION_LENGTH) {
+    return { error: "The question must be 4,000 characters or fewer" };
+  }
+  if (
+    !Array.isArray(history) ||
+    history.length > MAX_FOLLOWUP_HISTORY_MESSAGES ||
+    history.some(
+      (message) =>
+        !message ||
+        !["user", "assistant"].includes(message.role) ||
+        typeof message.content !== "string" ||
+        !message.content.trim() ||
+        message.content.length > MAX_FOLLOWUP_HISTORY_MESSAGE_LENGTH,
+    )
+  ) {
+    return { error: "The follow-up chat history is invalid" };
+  }
+  if (
+    body.saveToHistory !== undefined &&
+    typeof body.saveToHistory !== "boolean"
+  ) {
+    return { error: "saveToHistory must be a boolean" };
+  }
+
+  return {
+    selectedText,
+    question,
+    history: history.map(({ role, content }) => ({
+      role,
+      content: content.trim(),
+    })),
+    model: body.model || DEFAULT_MODEL,
+    saveToHistory: body.saveToHistory === true,
+  };
+}
+
+async function streamSelectionFollowup(
+  req,
+  res,
+  { input, conversationId = null, userId = null, conversationMessages = [] },
+) {
+  const contextMessages = [
+    ...conversationMessages.map(({ role, content }) => ({ role, content })),
+    ...input.history,
+    {
+      role: "user",
+      content: `Selected text from the assistant's answer:\n\n${input.selectedText}\n\nQuestion: ${input.question}`,
+    },
+  ];
+
+  res.setHeader("Content-Type", "text/event-stream");
+  res.setHeader("Cache-Control", "no-cache");
+  res.setHeader("Connection", "keep-alive");
+  res.flushHeaders();
+
+  try {
+    const thinkingStartedAt = Date.now();
+    let thoughtTimeMs = null;
+    const { text, modelUsed } = await streamWithFallback(
+      input.model,
+      contextMessages,
+      (chunkText) => {
+        if (thoughtTimeMs === null) {
+          thoughtTimeMs = Date.now() - thinkingStartedAt;
+        }
+        res.write(`data: ${JSON.stringify({ text: chunkText })}\n\n`);
+      },
+    );
+    thoughtTimeMs ??= Date.now() - thinkingStartedAt;
+
+    if (input.saveToHistory) {
+      await saveMessagePair(
+        conversationId,
+        userId,
+        input.question,
+        text,
+        MODEL_NAMES[modelUsed] || modelUsed,
+        MODEL_NAMES[input.model] || input.model,
+        thoughtTimeMs,
+      );
+    }
+
+    res.write(
+      `data: ${JSON.stringify({
+        done: true,
+        model: modelUsed,
+        thoughtTimeMs,
+        saved: input.saveToHistory,
+      })}\n\n`,
+    );
+    res.end();
+  } catch (err) {
+    console.error("selection follow-up error:", err);
+    const message =
+      err.code === "NO_MODEL_RESPONSE"
+        ? err.message
+        : "Something went wrong";
+    res.write(`data: ${JSON.stringify({ error: message })}\n\n`);
+    res.end();
+  }
+}
 
 // POST /api/gpt/guest/chat (SSE streaming endpoint; deliberately does not persist messages)
 export async function sendGuestMessage(req, res) {
@@ -99,6 +228,24 @@ export async function sendGuestMessage(req, res) {
       res.status(500).json({ error: "Failed to process message" });
     }
   }
+}
+
+// POST /api/gpt/guest/selection-followup (temporary; deliberately does not persist)
+export async function sendGuestSelectionFollowup(req, res) {
+  const input = parseSelectionFollowup(req.body);
+  if (input.error) {
+    return res.status(400).json({ error: input.error });
+  }
+  if (input.saveToHistory) {
+    return res
+      .status(400)
+      .json({ error: "Sign in to save follow-up answers to chat history" });
+  }
+  if (!getProvider(input.model)) {
+    return res.status(400).json({ error: `Unsupported model: ${input.model}` });
+  }
+
+  await streamSelectionFollowup(req, res, { input });
 }
 
 // POST /api/conversations
@@ -193,6 +340,99 @@ export async function getConversationMessages(req, res) {
   } catch (err) {
     console.error("getConversationMessages error:", err);
     res.status(500).json({ error: "Failed to fetch messages" });
+  }
+}
+
+// POST /api/gpt/conversations/:id/selection-followup (SSE; persistence is opt-in)
+export async function sendSelectionFollowup(req, res) {
+  const input = parseSelectionFollowup(req.body);
+  if (input.error) {
+    return res.status(400).json({ error: input.error });
+  }
+  if (!getProvider(input.model)) {
+    return res.status(400).json({ error: `Unsupported model: ${input.model}` });
+  }
+
+  try {
+    const conversationId = req.params.id;
+    const userId = req.user.id;
+    const conversation = await getUserConversation(userId, conversationId);
+    if (!conversation) {
+      return res.status(404).json({ error: "Conversation not found" });
+    }
+
+    const conversationMessages = await getMessages(conversationId, 20);
+    await streamSelectionFollowup(req, res, {
+      input,
+      conversationId,
+      userId,
+      conversationMessages,
+    });
+  } catch (err) {
+    console.error("sendSelectionFollowup error:", err);
+    if (res.headersSent) {
+      res.write(
+        `data: ${JSON.stringify({ error: "Failed to process follow-up" })}\n\n`,
+      );
+      res.end();
+    } else {
+      res.status(500).json({ error: "Failed to process follow-up" });
+    }
+  }
+}
+
+// POST /api/gpt/conversations/:id/selection-followup/save
+// Body: { question, answer, model?, requestedModel?, thoughtTimeMs? }
+export async function saveSelectionFollowup(req, res) {
+  const { question, answer, model = null, requestedModel = null, thoughtTimeMs = null } =
+    req.body ?? {};
+
+  if (
+    typeof question !== "string" ||
+    !question.trim() ||
+    question.trim().length > MAX_FOLLOWUP_QUESTION_LENGTH
+  ) {
+    return res.status(400).json({ error: "A valid follow-up question is required" });
+  }
+  if (
+    typeof answer !== "string" ||
+    !answer.trim() ||
+    Buffer.byteLength(answer, "utf8") > 60000
+  ) {
+    return res.status(400).json({ error: "A valid follow-up answer is required" });
+  }
+  if (
+    (model !== null && typeof model !== "string") ||
+    (requestedModel !== null && typeof requestedModel !== "string") ||
+    (typeof model === "string" && model.length > 100) ||
+    (typeof requestedModel === "string" && requestedModel.length > 100) ||
+    (thoughtTimeMs !== null &&
+      (!Number.isInteger(thoughtTimeMs) || thoughtTimeMs < 0))
+  ) {
+    return res.status(400).json({ error: "Follow-up response metadata is invalid" });
+  }
+
+  try {
+    const conversationId = req.params.id;
+    const userId = req.user.id;
+    const conversation = await getUserConversation(userId, conversationId);
+    if (!conversation) {
+      return res.status(404).json({ error: "Conversation not found" });
+    }
+
+    await saveMessagePair(
+      conversationId,
+      userId,
+      question.trim(),
+      answer,
+      model,
+      requestedModel,
+      thoughtTimeMs,
+    );
+    return res.status(201).json({ saved: true });
+  } catch (err) {
+    console.error("saveSelectionFollowup error:", err);
+    return res.status(500).json({ error: "Failed to save follow-up response" });
   }
 }
 

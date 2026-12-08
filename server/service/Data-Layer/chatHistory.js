@@ -28,11 +28,47 @@ export async function saveMessage(
   });
 }
 
+export async function saveMessagePair(
+  conversationId,
+  userId,
+  question,
+  answer,
+  model = null,
+  requestedModel = null,
+  thoughtTimeMs = null,
+) {
+  return db.sequelize.transaction((transaction) =>
+    Message.bulkCreate(
+      [
+        {
+          conversationId,
+          userId,
+          role: "user",
+          content: question,
+        },
+        {
+          conversationId,
+          userId,
+          role: "assistant",
+          content: answer,
+          model,
+          requestedModel,
+          thoughtTimeMs,
+        },
+      ],
+      { transaction },
+    ),
+  );
+}
+
 // Fetch history in chronological order (oldest -> newest) for sending to LLM
 export async function getMessages(conversationId, limit = 20) {
   const messages = await Message.findAll({
     where: { conversationId },
-    order: [["createdAt", "DESC"]],
+    order: [
+      ["createdAt", "DESC"],
+      ["id", "DESC"],
+    ],
     limit,
   });
   return messages.reverse();

@@ -95,6 +95,41 @@ function DocumentPage() {
   const [isFileInfoOpen, setIsFileInfoOpen] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
   const [openMenuId, setOpenMenuId] = useState(null);
+  const [openMenuPosition, setOpenMenuPosition] = useState(null);
+
+  function closeDocumentMenu() {
+    setOpenMenuId(null);
+    setOpenMenuPosition(null);
+  }
+
+  function toggleDocumentMenu(documentId, event) {
+    if (openMenuId === documentId) {
+      closeDocumentMenu();
+      return;
+    }
+
+    const row = event.currentTarget.closest(".library-list-row");
+    const rowBounds = row.getBoundingClientRect();
+    const menuWrapBounds = row
+      .querySelector(".library-row-menu-wrap")
+      .getBoundingClientRect();
+    const menuWidth = 230;
+    const menuHeight = 218;
+    const left = Math.min(
+      Math.max(event.clientX - rowBounds.left, 8),
+      rowBounds.width - menuWidth - 8,
+    );
+    const placeAbove = event.clientY + menuHeight + 8 > window.innerHeight;
+    const top = placeAbove
+      ? event.clientY - rowBounds.top - menuHeight - 8
+      : event.clientY - rowBounds.top + 8;
+
+    setOpenMenuPosition({
+      left: left - (menuWrapBounds.left - rowBounds.left),
+      top: top - (menuWrapBounds.top - rowBounds.top),
+    });
+    setOpenMenuId(documentId);
+  }
 
   useEffect(() => {
     let isActive = true;
@@ -143,12 +178,12 @@ function DocumentPage() {
 
     function closeMenuOnOutsideClick(event) {
       if (!event.target.closest?.("[data-library-menu]")) {
-        setOpenMenuId(null);
+        closeDocumentMenu();
       }
     }
 
     function closeMenuOnEscape(event) {
-      if (event.key === "Escape") setOpenMenuId(null);
+      if (event.key === "Escape") closeDocumentMenu();
     }
 
     document.addEventListener("pointerdown", closeMenuOnOutsideClick);
@@ -259,7 +294,7 @@ function DocumentPage() {
   async function handleDownloadFromList(document) {
     if (isDownloading) return;
     setIsDownloading(true);
-    setOpenMenuId(null);
+    closeDocumentMenu();
     setError("");
     try {
       const file = await getDocumentFile(document.id);
@@ -279,7 +314,7 @@ function DocumentPage() {
   }
 
   async function handleDeleteDocument(document) {
-    setOpenMenuId(null);
+    closeDocumentMenu();
     if (
       !window.confirm(
         `Delete "${document.originalName}" from your library? This cannot be undone.`,
@@ -307,13 +342,13 @@ function DocumentPage() {
   }
 
   function startDocumentChat(document) {
-    setOpenMenuId(null);
+    closeDocumentMenu();
     navigate(`/chat/document/${document.id}`);
   }
 
   function returnToOriginalChat(document) {
     if (!document.conversationId) return;
-    setOpenMenuId(null);
+    closeDocumentMenu();
     navigate(`/chat/document/${document.id}/${document.conversationId}`);
   }
 
@@ -391,15 +426,21 @@ function DocumentPage() {
                 <span aria-hidden="true" />
               </div>
               {visibleDocuments.map((document) => (
-                <div className="library-list-row" role="row" key={document.id}>
+                <div
+                  className="library-list-row"
+                  role="row"
+                  key={document.id}
+                  data-library-menu
+                  onClick={(event) => {
+                    if (!event.target.closest?.("button, .library-row-menu")) {
+                      toggleDocumentMenu(document.id, event);
+                    }
+                  }}
+                >
                   <button
                     type="button"
                     className="library-list-open"
-                    onClick={() =>
-                      setOpenMenuId((current) =>
-                        current === document.id ? null : document.id,
-                      )
-                    }
+                    onClick={(event) => toggleDocumentMenu(document.id, event)}
                     aria-expanded={openMenuId === document.id}
                     aria-label={`Show options for ${document.originalName}`}
                   >
@@ -426,16 +467,21 @@ function DocumentPage() {
                       className="library-row-menu-trigger"
                       aria-label={`More options for ${document.originalName}`}
                       aria-expanded={openMenuId === document.id}
-                      onClick={() =>
-                        setOpenMenuId((current) =>
-                          current === document.id ? null : document.id,
-                        )
-                      }
+                      onClick={(event) => toggleDocumentMenu(document.id, event)}
                     >
                       <Ellipsis aria-hidden="true" />
                     </button>
                     {openMenuId === document.id && (
-                      <div className="library-row-menu" role="menu">
+                      <div
+                        className="library-row-menu"
+                        data-library-menu
+                        role="menu"
+                        style={{
+                          left: `${openMenuPosition.left}px`,
+                          right: "auto",
+                          top: `${openMenuPosition.top}px`,
+                        }}
+                      >
                         <button
                           type="button"
                           role="menuitem"
@@ -462,7 +508,7 @@ function DocumentPage() {
                           type="button"
                           role="menuitem"
                           onClick={() => {
-                            setOpenMenuId(null);
+                            closeDocumentMenu();
                             navigate(`/library/${document.id}`);
                           }}
                         >

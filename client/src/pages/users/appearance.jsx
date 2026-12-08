@@ -1,39 +1,14 @@
-import { useEffect, useState } from "react";
-import { Check, Moon, Sun } from "lucide-react";
-
-const THEME_STORAGE_KEY = "pulse-theme";
-
-function getInitialTheme() {
-  const theme =
-    window.localStorage.getItem(THEME_STORAGE_KEY) ||
-    window.localStorage.getItem("espresso-theme");
-  if (theme === "dark" || theme === "light") return theme;
-
-  return window.matchMedia("(prefers-color-scheme: dark)").matches
-    ? "dark"
-    : "light";
-}
+import { Check, Monitor, Moon, Sun } from "lucide-react";
+import useThemePreference from "../../hooks/useThemePreference.js";
 
 const themes = [
+  { value: "system", label: "System", Icon: Monitor },
   { value: "light", label: "Light", Icon: Sun },
   { value: "dark", label: "Dark", Icon: Moon },
 ];
 
 function AppearancePage() {
-  const [theme, setTheme] = useState(getInitialTheme);
-
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    window.localStorage.setItem(THEME_STORAGE_KEY, theme);
-    window.localStorage.setItem("espresso-theme", theme);
-    window.dispatchEvent(
-      new CustomEvent("pulse-theme-change", { detail: theme }),
-    );
-  }, [theme]);
-
-  function handleThemeChange(nextTheme) {
-    setTheme(nextTheme);
-  }
+  const { theme, setTheme } = useThemePreference();
 
   return (
     <main className="min-h-0 flex-1 overflow-y-auto px-4 py-8 sm:px-8">
@@ -57,7 +32,7 @@ function AppearancePage() {
           >
             Theme
           </h2>
-          <div className="grid max-w-[560px] grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="grid max-w-[760px] grid-cols-1 gap-4 sm:grid-cols-3">
             {themes.map(({ value, label, Icon }) => {
               const isSelected = theme === value;
               return (
@@ -70,7 +45,7 @@ function AppearancePage() {
                       : "border-neutral-200 bg-white text-neutral-800 hover:border-neutral-300 hover:bg-neutral-50 dark:border-neutral-700 dark:bg-[#212121] dark:text-neutral-200 dark:hover:border-neutral-600 dark:hover:bg-white/5"
                   }`}
                   type="button"
-                  onClick={() => handleThemeChange(value)}
+                  onClick={() => setTheme(value)}
                 >
                   {isSelected && (
                     <Check

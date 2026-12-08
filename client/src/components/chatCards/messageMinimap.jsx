@@ -15,21 +15,39 @@ function MessageMinimap({ messages, scrollContainer }) {
   const [highlightedId, setHighlightedId] = useState(null);
   const hideTimer = useRef(null);
 
-  // Track which message is currently closest to the top of the viewport
+  // Keep the latest messages in a ref so the scroll listener is not re-attached
+  // on every streamed chunk.
+  const messagesRef = useRef(messages);
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
+
+  const firstMessageId = messages[0]?.id;
+  const messageCount = messages.length;
+
+  // Track which message is currently closest to the top of the viewport.
+  // Work is limited to once per animation frame.
   useEffect(() => {
     const container = scrollContainer?.current;
-    if (!container || messages.length === 0) return;
+    if (!container || messageCount === 0) return undefined;
 
-    function onScroll() {
+    let frame = 0;
+
+    function update() {
+      frame = 0;
       const containerTop = container.getBoundingClientRect().top;
+      const elementsById = new Map();
+      container
+        .querySelectorAll("[data-message-id]")
+        .forEach((el) => elementsById.set(el.dataset.messageId, el));
+
       let closestId = null;
       let closestDist = Infinity;
 
-      messages.forEach((msg) => {
-        const el = container.querySelector(`[data-message-id="${msg.id}"]`);
+      messagesRef.current.forEach((msg) => {
+        const el = elementsById.get(String(msg.id));
         if (!el) return;
-        const rect = el.getBoundingClientRect();
-        const dist = Math.abs(rect.top - containerTop);
+        const dist = Math.abs(el.getBoundingClientRect().top - containerTop);
         if (dist < closestDist) {
           closestDist = dist;
           closestId = msg.id;
@@ -39,10 +57,17 @@ function MessageMinimap({ messages, scrollContainer }) {
       setHighlightedId(closestId);
     }
 
+    function onScroll() {
+      if (!frame) frame = requestAnimationFrame(update);
+    }
+
     container.addEventListener("scroll", onScroll, { passive: true });
-    onScroll();
-    return () => container.removeEventListener("scroll", onScroll);
-  }, [messages, scrollContainer]);
+    update();
+    return () => {
+      container.removeEventListener("scroll", onScroll);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, [scrollContainer, firstMessageId, messageCount]);
 
   const scrollToMessage = useCallback(
     (messageId) => {
@@ -78,10 +103,7 @@ function MessageMinimap({ messages, scrollContainer }) {
   if (!messages || messages.length < 2) return null;
 
   return (
-    <div
-      className="message-minimap-root"
-      aria-label="Message navigator"
-    >
+    <div className="message-minimap-root" aria-label="Message navigator">
       {/* ── Popup panel — shown on strip hover ── */}
       <div
         className={`message-minimap-popup${isHovered ? " visible" : ""}`}
@@ -112,7 +134,9 @@ function MessageMinimap({ messages, scrollContainer }) {
                 {preview || (isUser ? "Your message" : "Response")}
                 {(msg.content || "").length > 44 && "…"}
               </span>
-              <span className={`minimap-item-dash${isActive ? " active" : ""}`} />
+              <span
+                className={`minimap-item-dash${isActive ? " active" : ""}`}
+              />
             </button>
           );
         })}
@@ -143,4 +167,3 @@ function MessageMinimap({ messages, scrollContainer }) {
 }
 
 export default MessageMinimap;
-

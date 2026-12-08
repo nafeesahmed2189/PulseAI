@@ -11,81 +11,27 @@ import {
   ChevronDown,
   FileText,
   LoaderCircle,
-  Mic,
-  Plus,
+  Paperclip,
   X,
 } from "lucide-react";
 
 const models = [
-  { id: "groq", name: "GPT-oss-120b", provider: "Groq" },
-  { id: "glm", name: "Dots 3 Note Preview", provider: "OpenRouter" },
-  { id: "apodex", name: "Apodex 1.1 Mini", provider: "OpenRouter" },
-  { id: "nemotron", name: "Nemotron 3 Super 120B", provider: "Requesty" },
-  { id: "leanstral", name: "Leanstral 1.5", provider: "Requesty" },
+  { id: "groq", name: "GPT-oss-120b" },
+  { id: "glm", name: "Dots 3 Note Preview" },
+  { id: "nemotron", name: "Nemotron 3.5 Super VL" },
+  { id: "leanstral", name: "Leanstral 1.5" },
 ];
 
-function ChatInput({
-  onSend,
+export function ModelSelector({
   model = "groq",
   onModelChange,
-  isSending = false,
-  error = "",
-  placeholder = "Ask PulseAI",
-  maxLength,
-  compact = false,
-  disabled = false,
+  align = "left",
 }) {
-  const [draft, setDraft] = useState("");
-  const [selectedFile, setSelectedFile] = useState(null);
-  const [fileError, setFileError] = useState("");
   const [isModelMenuOpen, setIsModelMenuOpen] = useState(false);
-  const [modelMenuLayout, setModelMenuLayout] = useState({
-    placement: "above",
-    maxHeight: 390,
-  });
-  const textareaRef = useRef(null);
-  const fileInputRef = useRef(null);
   const modelMenuRef = useRef(null);
   const modelButtonRef = useRef(null);
-  const displayedError = fileError || error;
-
-  const handleFileSelection = (file) => {
-    setFileError("");
-    setSelectedFile(null);
-    if (!file) return;
-
-    const extension = file.name.split(".").pop()?.toLowerCase();
-    const expectedMimeType = {
-      pdf: "application/pdf",
-      docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-      txt: "text/plain",
-    }[extension];
-    const isCompatibleTextMimeType =
-      extension === "txt" &&
-      ["", "text/plain", "application/octet-stream"].includes(file.type);
-
-    if (
-      !expectedMimeType ||
-      (file.type &&
-        file.type !== expectedMimeType &&
-        !isCompatibleTextMimeType)
-    ) {
-      setFileError("Choose a valid PDF, DOCX, or TXT file.");
-      return;
-    }
-    if (file.size === 0) {
-      setFileError(
-        "The selected file is empty. Choose a valid PDF, DOCX, or TXT file.",
-      );
-      return;
-    }
-    if (file.size > 10 * 1024 * 1024) {
-      setFileError("Files must be 10 MB or smaller.");
-      return;
-    }
-
-    setSelectedFile(file);
-  };
+  const selectedModel =
+    models.find((option) => option.id === model) || models[0];
 
   useEffect(() => {
     if (!isModelMenuOpen) return undefined;
@@ -110,34 +56,126 @@ function ChatInput({
     };
   }, [isModelMenuOpen]);
 
-  useLayoutEffect(() => {
-    if (!isModelMenuOpen) return undefined;
+  return (
+    <div className="relative shrink-0" ref={modelMenuRef}>
+      <button
+        ref={modelButtonRef}
+        type="button"
+        onClick={() => setIsModelMenuOpen((open) => !open)}
+        aria-label={`Select model, currently ${selectedModel.name}`}
+        aria-expanded={isModelMenuOpen}
+        aria-controls="chat-model-menu"
+        className="inline-flex h-8 w-fit max-w-[min(70vw,280px)] cursor-pointer items-center gap-1.5 rounded-lg px-2 text-left text-[14px] font-semibold text-neutral-900 transition hover:bg-black/5 focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-0 focus-visible:outline-neutral-400 dark:text-neutral-100 dark:hover:bg-white/10"
+      >
+        <span className="truncate">{selectedModel.name}</span>
+        <ChevronDown
+          aria-hidden="true"
+          className={`h-4 w-4 shrink-0 opacity-70 transition-transform ${isModelMenuOpen ? "rotate-180" : ""}`}
+        />
+      </button>
 
-    const updateMenuLayout = () => {
-      const button = modelButtonRef.current;
-      if (!button) return;
+      {isModelMenuOpen && (
+        <div
+          id="chat-model-menu"
+          role="group"
+          aria-label="Choose an AI model"
+          className={`absolute top-[calc(100%+8px)] z-50 flex max-h-[min(70vh,390px)] w-[min(360px,calc(100vw-32px))] flex-col overflow-hidden rounded-[24px] border border-neutral-200 bg-white p-3 text-left shadow-2xl shadow-black/10 dark:border-neutral-700 dark:bg-[#252525] dark:shadow-black/40 ${
+            align === "right" ? "right-0" : "left-0"
+          }`}
+        >
+          <p className="shrink-0 px-2.5 pt-1.5 pb-2 text-[14px] font-medium text-neutral-500 dark:text-neutral-400">
+            Model
+          </p>
+          <div className="min-h-0 overflow-y-auto">
+            {models.map((option) => {
+              const isSelected = option.id === model;
+              return (
+                <button
+                  key={option.id}
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() => {
+                    onModelChange?.(option.id);
+                    setIsModelMenuOpen(false);
+                  }}
+                  className={`flex w-full cursor-pointer items-center justify-between rounded-xl px-2.5 py-2.5 text-left transition ${
+                    isSelected
+                      ? "text-neutral-900 dark:text-white"
+                      : "text-neutral-700 hover:bg-neutral-50 dark:text-neutral-200 dark:hover:bg-white/5"
+                  }`}
+                >
+                  <span className="min-w-0 text-[14px] font-light">
+                    {option.name}
+                  </span>
+                  {isSelected && (
+                    <Check
+                      aria-hidden="true"
+                      className="h-4 w-4 shrink-0 text-neutral-900 dark:text-white"
+                    />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
-      const bounds = button.getBoundingClientRect();
-      const spaceAbove = Math.max(0, bounds.top - 8);
-      const spaceBelow = Math.max(0, window.innerHeight - bounds.bottom - 8);
-      const placement =
-        spaceAbove >= 280 || spaceAbove >= spaceBelow ? "above" : "below";
-      const availableSpace = placement === "above" ? spaceAbove : spaceBelow;
+function ChatInput({
+  onSend,
+  isSending = false,
+  error = "",
+  placeholder = "Ask PulseAI",
+  maxLength,
+  compact = false,
+  disabled = false,
+  allowAttachments = true,
+  inputId = "chat-prompt-textarea",
+}) {
+  const [draft, setDraft] = useState("");
+  const [selectedFile, setSelectedFile] = useState(null);
+  const [fileError, setFileError] = useState("");
+  const textareaRef = useRef(null);
+  const fileInputRef = useRef(null);
+  const displayedError = fileError || error;
 
-      setModelMenuLayout({
-        placement,
-        maxHeight: Math.min(390, availableSpace),
-      });
-    };
+  const handleFileSelection = (file) => {
+    setFileError("");
+    setSelectedFile(null);
+    if (!file) return;
 
-    updateMenuLayout();
-    window.addEventListener("resize", updateMenuLayout);
-    window.addEventListener("scroll", updateMenuLayout, true);
-    return () => {
-      window.removeEventListener("resize", updateMenuLayout);
-      window.removeEventListener("scroll", updateMenuLayout, true);
-    };
-  }, [isModelMenuOpen]);
+    const extension = file.name.split(".").pop()?.toLowerCase();
+    const expectedMimeType = {
+      pdf: "application/pdf",
+      docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      txt: "text/plain",
+    }[extension];
+    const isCompatibleTextMimeType =
+      extension === "txt" &&
+      ["", "text/plain", "application/octet-stream"].includes(file.type);
+
+    if (
+      !expectedMimeType ||
+      (file.type && file.type !== expectedMimeType && !isCompatibleTextMimeType)
+    ) {
+      setFileError("Choose a valid PDF, DOCX, or TXT file.");
+      return;
+    }
+    if (file.size === 0) {
+      setFileError(
+        "The selected file is empty. Choose a valid PDF, DOCX, or TXT file.",
+      );
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      setFileError("Files must be 10 MB or smaller.");
+      return;
+    }
+
+    setSelectedFile(file);
+  };
 
   const adjustTextareaHeight = useCallback(() => {
     const textarea = textareaRef.current;
@@ -175,9 +213,6 @@ function ChatInput({
   };
 
   const hasDraft = Boolean(draft.trim());
-  const selectedModel =
-    models.find((option) => option.id === model) || models[0];
-
   return (
     <div className="w-full shrink-0 px-4 pb-3 sm:px-6">
       {displayedError && (
@@ -190,192 +225,98 @@ function ChatInput({
       )}
 
       {/* Hidden File Input */}
-      <input
-        ref={fileInputRef}
-        type="file"
-        className="sr-only"
-        accept="application/pdf,.pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,.docx,text/plain,.txt"
-        onChange={(event) => {
-          handleFileSelection(event.target.files?.[0] || null);
-          event.target.value = "";
-        }}
-        aria-label="Attach files"
-      />
+      {allowAttachments && (
+        <input
+          ref={fileInputRef}
+          type="file"
+          className="sr-only"
+          accept="application/pdf,.pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,.docx,text/plain,.txt"
+          onChange={(event) => {
+            handleFileSelection(event.target.files?.[0] || null);
+            event.target.value = "";
+          }}
+          aria-label="Attach files"
+        />
+      )}
 
       {/* Main Prompt Card - Unified shape */}
       <form
         onSubmit={handleSubmit}
         className={`mx-auto flex w-full ${
           compact
-            ? "relative min-h-[112px] max-w-[840px] flex-col rounded-[26px] px-5 pt-4 pb-2.5 shadow-lg"
-            : "max-w-[760px] flex-col rounded-[26px] px-4 pt-3.5 pb-2.5 shadow-xs"
+            ? "max-w-[840px] rounded-2xl px-3 py-2 shadow-lg"
+            : "max-w-[760px] rounded-2xl px-3 py-2 shadow-xs"
         } border border-neutral-300/80 bg-[#f4f4f4] transition-colors duration-150 focus-within:border-neutral-400 focus-within:shadow-md dark:border-white/10 dark:bg-[#212121] dark:focus-within:border-neutral-500`}
       >
-        <label className="sr-only" htmlFor="chat-prompt-textarea">
+        <label className="sr-only" htmlFor={inputId}>
           Ask PulseAI
         </label>
 
-        {/* Selected file attachment badge */}
-        {selectedFile && (
-          <div
-            className="mb-2 flex max-w-full items-center gap-2 self-start rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-[12px] text-neutral-700 dark:border-neutral-700 dark:bg-[#252525] dark:text-neutral-200"
-          >
-            <FileText
-              aria-hidden="true"
-              className="h-4 w-4 shrink-0 text-neutral-500"
-            />
-            <span className="max-w-[240px] truncate" title={selectedFile.name}>
-              {selectedFile.name}
-            </span>
-            <button
-              type="button"
-              onClick={() => {
-                setSelectedFile(null);
-                setFileError("");
-              }}
-              className="grid h-5 w-5 cursor-pointer shrink-0 place-items-center rounded-full text-neutral-500 hover:bg-black/5 hover:text-neutral-900 dark:hover:bg-white/10 dark:hover:text-white"
-              aria-label={`Remove ${selectedFile.name}`}
-              title="Remove file"
-            >
-              <X aria-hidden="true" className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        )}
-
-        {/* Textarea */}
-        <textarea
-          ref={textareaRef}
-          id="chat-prompt-textarea"
-          value={draft}
-          onChange={(event) => {
-            setDraft(event.target.value);
-            adjustTextareaHeight();
-          }}
-          onKeyDown={handleKeyDown}
-          placeholder={placeholder}
-          maxLength={maxLength}
-          disabled={isSending || disabled}
-          rows={1}
-          className={`w-full resize-none bg-transparent text-[#0d0d0d] leading-relaxed outline-none placeholder:text-neutral-400 dark:text-[#ececec] dark:placeholder:text-neutral-500 ${
-            compact
-              ? "min-h-[32px] px-0 py-1 text-[16px]"
-              : "min-h-[26px] px-1 text-[15px]"
-          }`}
-        />
-
-        {/* Bottom row toolbar */}
-        <div
-          className={`flex items-center justify-between ${
-            compact
-              ? "mt-auto w-full pt-2"
-              : "mt-2 pt-0.5"
-          }`}
-        >
-          {/* Left: + (Attach) button */}
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            className="grid h-8 w-8 cursor-pointer place-items-center rounded-full text-neutral-600 transition hover:bg-black/5 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-white/10 dark:hover:text-white"
-            title="Attach files"
-            aria-label="Attach files"
-          >
-            <Plus className="h-5 w-5" />
-          </button>
-
-          {/* Right controls: Model selector + Mic + Send button */}
-          <div className="flex shrink-0 items-center gap-1.5">
-            {/* Model selector dropdown */}
-            <div className="relative" ref={modelMenuRef}>
-              <button
-                ref={modelButtonRef}
-                type="button"
-                onClick={() => setIsModelMenuOpen((open) => !open)}
-                aria-label={`Select model, currently ${selectedModel.name}`}
-                aria-expanded={isModelMenuOpen}
-                aria-controls="chat-model-menu"
-                className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full px-2.5 text-[13px] font-normal text-neutral-600 transition hover:bg-black/5 hover:text-neutral-900 focus-visible:outline-2 dark:text-neutral-400 dark:hover:bg-white/10 dark:hover:text-neutral-200"
+        <div className="flex min-w-0 flex-1 flex-col">
+          {allowAttachments && selectedFile && (
+            <div className="mb-1.5 flex max-w-full items-center gap-2 self-start rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-[12px] text-neutral-700 dark:border-neutral-700 dark:bg-[#252525] dark:text-neutral-200">
+              <FileText
+                aria-hidden="true"
+                className="h-4 w-4 shrink-0 text-neutral-500"
+              />
+              <span
+                className="max-w-[240px] truncate"
+                title={selectedFile.name}
               >
-                <span className="max-w-[120px] truncate">
-                  {selectedModel.name}
-                </span>
-                <ChevronDown
-                  aria-hidden="true"
-                  className={`h-3.5 w-3.5 opacity-70 transition-transform ${isModelMenuOpen ? "rotate-180" : ""}`}
-                />
+                {selectedFile.name}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedFile(null);
+                  setFileError("");
+                }}
+                className="grid h-5 w-5 cursor-pointer shrink-0 place-items-center rounded-full text-neutral-500 hover:bg-black/5 hover:text-neutral-900 dark:hover:bg-white/10 dark:hover:text-white"
+                aria-label={`Remove ${selectedFile.name}`}
+                title="Remove file"
+              >
+                <X aria-hidden="true" className="h-3.5 w-3.5" />
               </button>
-
-              {isModelMenuOpen && (
-                <div
-                  id="chat-model-menu"
-                  role="group"
-                  aria-label="Choose an AI model"
-                  style={{ maxHeight: `${modelMenuLayout.maxHeight}px` }}
-                  className={`absolute right-0 z-30 flex w-64 flex-col overflow-hidden rounded-[24px] border border-neutral-200 bg-white p-1.5 shadow-xl shadow-black/10 dark:border-neutral-700 dark:bg-[#252525] dark:shadow-black/40 ${
-                    modelMenuLayout.placement === "above"
-                      ? "bottom-full mb-2"
-                      : "top-full mt-2"
-                  }`}
-                >
-                  <p className="shrink-0 px-2.5 pt-1.5 pb-2 text-[11px] font-semibold tracking-wide text-neutral-400 uppercase dark:text-neutral-500">
-                    Choose a model
-                  </p>
-                  <div className="min-h-0 overflow-y-auto">
-                    {models.map((option) => {
-                      const isSelected = option.id === model;
-                      return (
-                        <button
-                          key={option.id}
-                          type="button"
-                          aria-pressed={isSelected}
-                          onClick={() => {
-                            onModelChange?.(option.id);
-                            setIsModelMenuOpen(false);
-                          }}
-                          className={`flex w-full cursor-pointer items-center justify-between rounded-xl px-2.5 py-2 text-left transition ${
-                            isSelected
-                              ? "bg-neutral-100 text-neutral-900 dark:bg-neutral-700/70 dark:text-white"
-                              : "text-neutral-700 hover:bg-neutral-50 dark:text-neutral-200 dark:hover:bg-white/5"
-                          }`}
-                        >
-                          <span className="flex min-w-0 flex-col">
-                            <span className="text-[13px] font-medium">
-                              {option.name}
-                            </span>
-                            <span className="text-[11px] text-neutral-500 dark:text-neutral-400">
-                              {option.provider}
-                            </span>
-                          </span>
-                          {isSelected && (
-                            <Check
-                              aria-hidden="true"
-                              className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400"
-                            />
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
             </div>
+          )}
 
-            {/* Mic icon */}
-            <button
-              type="button"
-              className="grid h-8 w-8 cursor-pointer place-items-center rounded-full text-neutral-500 transition hover:bg-black/5 hover:text-neutral-800 dark:text-neutral-400 dark:hover:bg-white/10 dark:hover:text-neutral-200"
-              title="Use voice input"
-              aria-label="Use voice input"
-            >
-              <Mic className="h-[18px] w-[18px]" />
-            </button>
+          <div className="flex min-w-0 items-end gap-2">
+            {allowAttachments && (
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-full text-neutral-600 transition hover:bg-black/5 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-white/10 dark:hover:text-white"
+                title="Attach files"
+                aria-label="Attach files"
+              >
+                <Paperclip className="h-5 w-5" />
+              </button>
+            )}
 
-            {/* Send button */}
+            <textarea
+              ref={textareaRef}
+              id={inputId}
+              value={draft}
+              onChange={(event) => {
+                setDraft(event.target.value);
+                adjustTextareaHeight();
+              }}
+              onKeyDown={handleKeyDown}
+              placeholder={placeholder}
+              maxLength={maxLength}
+              disabled={isSending || disabled}
+              rows={1}
+              className={`min-h-[26px] min-w-0 flex-1 resize-none bg-transparent leading-relaxed text-[#0d0d0d] outline-none placeholder:text-neutral-400 dark:text-[#ececec] dark:placeholder:text-neutral-500 ${
+                compact ? "text-[16px]" : "text-[15px]"
+              }`}
+            />
+
             <button
               type="submit"
               disabled={!hasDraft || isSending || disabled}
               aria-label="Send message"
               title="Send message"
-              className={`grid h-8 w-8 place-items-center rounded-full transition-all ${
+              className={`grid h-8 w-8 shrink-0 place-items-center rounded-full transition-all ${
                 hasDraft && !isSending && !disabled
                   ? "cursor-pointer bg-neutral-900 text-white hover:opacity-90 dark:bg-white dark:text-black"
                   : "cursor-not-allowed bg-neutral-200 text-neutral-400 dark:bg-[#383838] dark:text-neutral-500"
@@ -390,13 +331,6 @@ function ChatInput({
           </div>
         </div>
       </form>
-
-      {/* Footer below chat input box */}
-      {!compact && (
-        <footer className="mt-2.5 text-center text-[12px] text-neutral-400 select-none dark:text-neutral-500">
-          PulseAI can make mistakes. Check important info.
-        </footer>
-      )}
     </div>
   );
 }

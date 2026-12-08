@@ -10,41 +10,10 @@ import { Link, useNavigate } from "react-router-dom";
 import { getProfile } from "../api/profileApi.js";
 import { useAuth } from "../context/useAuth.js";
 
-const THEME_STORAGE_KEY = "pulse-theme";
-
-function getStoredTheme() {
-  if (typeof window === "undefined") return "system";
-  const stored =
-    window.localStorage.getItem(THEME_STORAGE_KEY) ||
-    window.localStorage.getItem("espresso-theme");
-  if (stored === "light" || stored === "dark") {
-    return stored;
-  }
-  if (stored === "system") {
-    return window.matchMedia("(prefers-color-scheme: dark)").matches
-      ? "dark"
-      : "light";
-  }
-  return "light";
-}
-
-function applyTheme(selectedTheme) {
-  let effectiveTheme = selectedTheme;
-  if (selectedTheme === "system") {
-    effectiveTheme = window.matchMedia("(prefers-color-scheme: dark)").matches
-      ? "dark"
-      : "light";
-  }
-  document.documentElement.dataset.theme = effectiveTheme;
-  window.localStorage.setItem(THEME_STORAGE_KEY, selectedTheme);
-  window.localStorage.setItem("espresso-theme", effectiveTheme);
-}
-
 function UserMenu() {
   const navigate = useNavigate();
   const { isAuthenticated, clearToken } = useAuth();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const [theme, setTheme] = useState(getStoredTheme);
   const [profile, setProfile] = useState(null);
   const menuContainerRef = useRef(null);
 
@@ -74,22 +43,6 @@ function UserMenu() {
       document.removeEventListener("keydown", handleKeyDown);
     };
   }, [isMenuOpen]);
-
-  // Sync theme changes
-  useEffect(() => {
-    applyTheme(theme);
-  }, [theme]);
-
-  useEffect(() => {
-    const handleThemeChange = (event) => {
-      if (event.detail === "light" || event.detail === "dark") {
-        setTheme(event.detail);
-      }
-    };
-    window.addEventListener("pulse-theme-change", handleThemeChange);
-    return () =>
-      window.removeEventListener("pulse-theme-change", handleThemeChange);
-  }, []);
 
   useEffect(() => {
     if (!isAuthenticated) return undefined;

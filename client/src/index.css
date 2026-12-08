@@ -207,6 +207,18 @@ textarea {
   scrollbar-width: none;
 }
 
+::selection {
+  color: #fff;
+  background-color: #2563eb;
+}
+
+@supports selector(::highlight(pulsechat-selection)) {
+  ::highlight(pulsechat-selection) {
+    color: #fff;
+    background-color: #2563eb;
+  }
+}
+
 .chat-scroll::-webkit-scrollbar {
   display: none;
 }

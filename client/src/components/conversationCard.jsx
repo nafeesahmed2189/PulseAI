@@ -45,7 +45,9 @@ function ConversationCard({
       try {
         const documents = await listDocuments();
         if (isActive) {
-          setLibraryDocumentCount(Array.isArray(documents) ? documents.length : 0);
+          setLibraryDocumentCount(
+            Array.isArray(documents) ? documents.length : 0,
+          );
         }
       } catch (error) {
         console.error("Could not load library document count:", error);
@@ -128,7 +130,7 @@ function ConversationCard({
 
   return (
     <aside
-      className={`relative flex h-full w-[min(320px,85vw)] shrink-0 flex-col bg-[#f9f9f9] text-left shadow-xl transition-all duration-300 ease-in-out select-none md:w-[260px] md:shadow-none dark:bg-[#171717] ${
+      className={`relative flex h-full w-[min(320px,85vw)] shrink-0 flex-col bg-[#f9f9f9] text-left shadow-xl transition-all duration-300 ease-in-out md:transition-none select-none md:w-[260px] md:shadow-none dark:bg-[#171717] ${
         isOpen ? "opacity-100" : "opacity-0 pointer-events-none"
       }`}
     >

@@ -1,6 +1,8 @@
 import { useLocation } from "react-router-dom";
+import useThemePreference from "../hooks/useThemePreference.js";
 
 function Logo({ children }) {
+  useThemePreference();
   const location = useLocation();
   const isChatOrHome =
     location.pathname.startsWith("/chat") ||

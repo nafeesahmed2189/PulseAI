@@ -9,6 +9,9 @@ import {
   renameConversation,
   deleteConversation,
   sendGuestMessage,
+  sendGuestSelectionFollowup,
+  sendSelectionFollowup,
+  saveSelectionFollowup,
 } from "../controllers/chatController.js";
 import {
   extractGuestDocument,
@@ -41,6 +44,11 @@ const guestDocumentLimiter = rateLimit({
 
 router.post("/guest/chat", guestChatLimiter, sendGuestMessage);
 router.post(
+  "/guest/selection-followup",
+  guestChatLimiter,
+  sendGuestSelectionFollowup,
+);
+router.post(
   "/guest/documents/extract",
   guestDocumentLimiter,
   handleUpload,
@@ -54,6 +62,14 @@ router.get("/conversations", listConversations);
 router.patch("/conversations/:id", renameConversation);
 router.delete("/conversations/:id", deleteConversation);
 router.get("/conversations/:id/messages", getConversationMessages);
+router.post(
+  "/conversations/:id/selection-followup",
+  sendSelectionFollowup,
+);
+router.post(
+  "/conversations/:id/selection-followup/save",
+  saveSelectionFollowup,
+);
 router.get("/documents", listDocuments);
 router.delete("/documents/:id", deleteDocument);
 router.get("/documents/:id", getDocument);
