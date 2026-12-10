@@ -29,6 +29,13 @@ const API_ENDPOINTS = {
       `gpt/conversations/${id}/selection-followup/save`,
     SEND_GUEST_SELECTION_FOLLOWUP: "gpt/guest/selection-followup",
   },
+  PROJECTS: {
+    LIST: "gpt/projects",
+    CREATE: "gpt/projects",
+    GET: (id) => `gpt/projects/${id}`,
+    DELETE: (id) => `gpt/projects/${id}`,
+    CHAT: (id) => `gpt/projects/${id}/chat`,
+  },
 };
 
 export default API_ENDPOINTS;

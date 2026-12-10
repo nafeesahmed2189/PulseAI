@@ -8,7 +8,7 @@ dotenv.config();
 app.use("/api/gpt/guest/chat", express.json({ limit: "512kb" }));
 app.use(express.json());
 
-const allowedOrigins = [
+const allowedOrigins = [ 
   "http://localhost:5173",
   "https://pulsechatai.netlify.app",
   "https://pulsechat-ai.online",

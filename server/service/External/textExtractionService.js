@@ -17,7 +17,7 @@ function fromTxt(buffer) {
   return { text, totalPages: null, method: "txt" };
 } 
 
-// ---------- IMAGE (png/jpeg) ----------
+// ---------- IMAGE ----------
 async function fromImage(buffer) {
   const text = clip(await ocrImages([buffer]));
   if (!text) throw new NoTextError("No readable text was found in the image");
@@ -115,7 +115,11 @@ async function fromDocx(buffer) {
 export async function extractTextFromFile(buffer, mimetype) {
   if (mimetype === "application/pdf") return fromPdf(buffer);
   if (mimetype === "text/plain") return fromTxt(buffer);
-  if (mimetype === "image/png" || mimetype === "image/jpeg")
+  if (
+    ["image/png", "image/jpeg", "image/webp", "image/gif", "image/bmp"].includes(
+      mimetype,
+    )
+  )
     return fromImage(buffer);
   if (
     mimetype ===

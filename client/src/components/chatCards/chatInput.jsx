@@ -9,6 +9,7 @@ import {
   ArrowUp,
   Check,
   ChevronDown,
+  FileImage,
   FileText,
   LoaderCircle,
   Paperclip,
@@ -19,6 +20,7 @@ const models = [
   { id: "groq", name: "GPT-oss-120b" },
   { id: "glm", name: "Dots 3 Note Preview" },
   { id: "nemotron", name: "Nemotron 3.5 Super VL" },
+  { id: "nemotronUltra", name: "Nemotron 3 Ultra" },
   { id: "leanstral", name: "Leanstral 1.5" },
 ];
 
@@ -26,12 +28,13 @@ export function ModelSelector({
   model = "groq",
   onModelChange,
   align = "left",
+  options = models,
 }) {
   const [isModelMenuOpen, setIsModelMenuOpen] = useState(false);
   const modelMenuRef = useRef(null);
   const modelButtonRef = useRef(null);
   const selectedModel =
-    models.find((option) => option.id === model) || models[0];
+    options.find((option) => option.id === model) || options[0];
 
   useEffect(() => {
     if (!isModelMenuOpen) return undefined;
@@ -87,7 +90,7 @@ export function ModelSelector({
             Model
           </p>
           <div className="min-h-0 overflow-y-auto">
-            {models.map((option) => {
+            {options.map((option) => {
               const isSelected = option.id === model;
               return (
                 <button
@@ -133,9 +136,15 @@ function ChatInput({
   disabled = false,
   allowAttachments = true,
   inputId = "chat-prompt-textarea",
+  // Optional overrides so other pages (e.g. Projects) can accept different files.
+  accept,
+  validateFile,
+  attachLabel = "Attach files",
+  allowImagePaste = false,
+  maxAttachments = 1,
 }) {
   const [draft, setDraft] = useState("");
-  const [selectedFile, setSelectedFile] = useState(null);
+  const [selectedFiles, setSelectedFiles] = useState([]);
   const [fileError, setFileError] = useState("");
   const textareaRef = useRef(null);
   const fileInputRef = useRef(null);
@@ -143,8 +152,18 @@ function ChatInput({
 
   const handleFileSelection = (file) => {
     setFileError("");
-    setSelectedFile(null);
+    setSelectedFiles([]);
     if (!file) return;
+
+    if (validateFile) {
+      const validationError = validateFile(file);
+      if (validationError) {
+        setFileError(validationError);
+        return;
+      }
+      setSelectedFiles([file]);
+      return;
+    }
 
     const extension = file.name.split(".").pop()?.toLowerCase();
     const expectedMimeType = {
@@ -174,7 +193,25 @@ function ChatInput({
       return;
     }
 
-    setSelectedFile(file);
+    setSelectedFiles([file]);
+  };
+
+  const handleMultipleFileSelection = (files) => {
+    setFileError("");
+    if (!files.length) return;
+
+    if (files.length + selectedFiles.length > maxAttachments) {
+      setFileError(`You can attach up to ${maxAttachments} images per message.`);
+      return;
+    }
+
+    const invalidFile = files.find((file) => validateFile?.(file));
+    if (invalidFile) {
+      setFileError(validateFile(invalidFile));
+      return;
+    }
+
+    setSelectedFiles((current) => [...current, ...files]);
   };
 
   const adjustTextareaHeight = useCallback(() => {
@@ -190,15 +227,18 @@ function ChatInput({
 
   useLayoutEffect(() => {
     adjustTextareaHeight();
-  }, [draft, selectedFile, adjustTextareaHeight]);
+  }, [draft, selectedFiles, adjustTextareaHeight]);
 
   const handleSubmit = (event) => {
     event?.preventDefault?.();
     const trimmed = draft.trim();
     if (!trimmed || isSending || disabled) return;
     setDraft("");
-    onSend?.(trimmed, selectedFile);
-    setSelectedFile(null);
+    onSend?.(
+      trimmed,
+      maxAttachments > 1 ? selectedFiles : selectedFiles[0] || null,
+    );
+    setSelectedFiles([]);
     if (textareaRef.current) {
       textareaRef.current.style.height = "26px";
       textareaRef.current.style.overflowY = "hidden";
@@ -210,6 +250,35 @@ function ChatInput({
       event.preventDefault();
       handleSubmit(event);
     }
+  };
+
+  const handlePaste = (event) => {
+    if (!allowImagePaste) return;
+    const clipboardItems = Array.from(event.clipboardData?.items || []);
+    const extensionByType = {
+      "image/bmp": "bmp",
+      "image/gif": "gif",
+      "image/jpeg": "jpg",
+      "image/png": "png",
+      "image/webp": "webp",
+    };
+    const imageFiles = clipboardItems
+      .filter((item) => item.kind === "file" && item.type.startsWith("image/"))
+      .map((item, index) => {
+        const imageBlob = item.getAsFile();
+        const extension = imageBlob && extensionByType[imageBlob.type];
+        if (!imageBlob || !extension) return null;
+        return new File(
+          [imageBlob],
+          `pasted-image-${Date.now()}-${index + 1}.${extension}`,
+          { type: imageBlob.type },
+        );
+      })
+      .filter(Boolean);
+    if (imageFiles.length === 0) return;
+
+    event.preventDefault();
+    handleMultipleFileSelection(imageFiles);
   };
 
   const hasDraft = Boolean(draft.trim());
@@ -230,12 +299,21 @@ function ChatInput({
           ref={fileInputRef}
           type="file"
           className="sr-only"
-          accept="application/pdf,.pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,.docx,text/plain,.txt"
+          accept={
+            accept ??
+            "application/pdf,.pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,.docx,text/plain,.txt"
+          }
+          multiple={maxAttachments > 1}
           onChange={(event) => {
-            handleFileSelection(event.target.files?.[0] || null);
+            const files = Array.from(event.target.files || []);
+            if (maxAttachments > 1) {
+              handleMultipleFileSelection(files);
+            } else {
+              handleFileSelection(files[0] || null);
+            }
             event.target.value = "";
           }}
-          aria-label="Attach files"
+          aria-label={attachLabel}
         />
       )}
 
@@ -253,30 +331,47 @@ function ChatInput({
         </label>
 
         <div className="flex min-w-0 flex-1 flex-col">
-          {allowAttachments && selectedFile && (
-            <div className="mb-1.5 flex max-w-full items-center gap-2 self-start rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-[12px] text-neutral-700 dark:border-neutral-700 dark:bg-[#252525] dark:text-neutral-200">
-              <FileText
-                aria-hidden="true"
-                className="h-4 w-4 shrink-0 text-neutral-500"
-              />
-              <span
-                className="max-w-[240px] truncate"
-                title={selectedFile.name}
-              >
-                {selectedFile.name}
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedFile(null);
-                  setFileError("");
-                }}
-                className="grid h-5 w-5 cursor-pointer shrink-0 place-items-center rounded-full text-neutral-500 hover:bg-black/5 hover:text-neutral-900 dark:hover:bg-white/10 dark:hover:text-white"
-                aria-label={`Remove ${selectedFile.name}`}
-                title="Remove file"
-              >
-                <X aria-hidden="true" className="h-3.5 w-3.5" />
-              </button>
+          {allowAttachments && selectedFiles.length > 0 && (
+            <div className="mb-2 flex max-w-full flex-wrap gap-2 self-start">
+              {selectedFiles.map((selectedFile, index) => (
+                <div
+                  key={`${selectedFile.name}-${index}`}
+                  className="flex max-w-full items-center gap-2 rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-[12px] text-neutral-700 dark:border-neutral-700 dark:bg-[#252525] dark:text-neutral-200"
+                >
+                  {selectedFile.type?.startsWith("image/") ? (
+                    <FileImage
+                      aria-hidden="true"
+                      className="h-4 w-4 shrink-0 text-neutral-500"
+                    />
+                  ) : (
+                    <FileText
+                      aria-hidden="true"
+                      className="h-4 w-4 shrink-0 text-neutral-500"
+                    />
+                  )}
+                  <span
+                    className="max-w-[180px] truncate"
+                    title={selectedFile.name}
+                  >
+                    {maxAttachments > 1 ? `Image ${index + 1}: ` : ""}
+                    {selectedFile.name}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedFiles((current) =>
+                        current.filter((_, fileIndex) => fileIndex !== index),
+                      );
+                      setFileError("");
+                    }}
+                    className="grid h-5 w-5 cursor-pointer shrink-0 place-items-center rounded-full text-neutral-500 hover:bg-black/5 hover:text-neutral-900 dark:hover:bg-white/10 dark:hover:text-white"
+                    aria-label={`Remove ${selectedFile.name}`}
+                    title="Remove file"
+                  >
+                    <X aria-hidden="true" className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ))}
             </div>
           )}
 
@@ -286,8 +381,8 @@ function ChatInput({
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
                 className="grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-full text-neutral-600 transition hover:bg-black/5 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-white/10 dark:hover:text-white"
-                title="Attach files"
-                aria-label="Attach files"
+                title={attachLabel}
+                aria-label={attachLabel}
               >
                 <Paperclip className="h-5 w-5" />
               </button>
@@ -302,6 +397,7 @@ function ChatInput({
                 adjustTextareaHeight();
               }}
               onKeyDown={handleKeyDown}
+              onPaste={handlePaste}
               placeholder={placeholder}
               maxLength={maxLength}
               disabled={isSending || disabled}

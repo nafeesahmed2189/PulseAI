@@ -2,6 +2,7 @@ import {
   Check,
   ChevronDown,
   Ellipsis,
+  FolderKanban,
   Library,
   LoaderCircle,
   Pencil,
@@ -201,7 +202,7 @@ function ConversationCard({
         </div>
       )}
 
-      {/* Main Action Items: New chat, Library */}
+      {/* Main Action Items: New chat, Library, Projects */}
       <div className="flex flex-col gap-0.5 px-3 pt-2">
         {/* New chat */}
         <button
@@ -243,6 +244,14 @@ function ConversationCard({
               {libraryDocumentCount}
             </span>
           )}
+        </Link>
+
+        <Link
+          to="/projects"
+          className="flex h-9 w-full items-center gap-3 rounded-lg px-2.5 text-left text-[14px] font-normal text-[#0d0d0d] transition hover:bg-black/5 dark:text-[#ececec] dark:hover:bg-white/5"
+        >
+          <FolderKanban className="h-[18px] w-[18px] shrink-0 text-neutral-700 dark:text-neutral-300" />
+          <span>Projects</span>
         </Link>
       </div>
 

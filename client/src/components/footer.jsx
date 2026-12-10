@@ -5,7 +5,8 @@ function Footer() {
   if (
     location.pathname.startsWith("/chat") ||
     location.pathname === "/" ||
-    location.pathname.startsWith("/library")
+    location.pathname.startsWith("/library") ||
+    location.pathname.startsWith("/projects")
   ) {
     return null;
   }

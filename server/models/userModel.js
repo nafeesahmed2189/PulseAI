@@ -48,6 +48,7 @@ export default (sequelize, DataTypes) => {
       onDelete: "CASCADE",
     });
     User.hasMany(models.Message, { foreignKey: "userId", onDelete: "CASCADE" });
+    User.hasMany(models.Project, { foreignKey: "userId", onDelete: "CASCADE" });
   };
 
   return User;

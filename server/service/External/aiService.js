@@ -1,9 +1,10 @@
 import * as groq from "./groqService.js";
 import * as glm from "./openRouterService.DotsStudio.js";
 import * as nemotron from "./nemotron-3-super-120b-a12b.js";
+import * as nemotronUltra from "./Nemotron3.Ultra.js";
 import * as leanstral from "./leanstral-1-5.js";
 
-const providers = { groq, glm, nemotron, leanstral };
+const providers = { groq, glm, nemotron, nemotronUltra, leanstral };
 
 export const DEFAULT_MODEL = process.env.DEFAULT_MODEL || "groq";
 const FIRST_CHUNK_TIMEOUT_MS = 15000; // give up on a model that sends nothing for 15s

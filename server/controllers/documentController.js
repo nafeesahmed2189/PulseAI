@@ -14,6 +14,9 @@ const ALLOWED_TYPES = [
   "application/octet-stream",
   "image/png",
   "image/jpeg",
+  "image/webp",
+  "image/gif",
+  "image/bmp",
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document", // .docx
 ];
 
@@ -33,7 +36,7 @@ const upload = multer({
     if (isSupportedUploadType) {
       cb(null, true);
     } else {
-      cb(new Error("Only PDF, TXT, DOCX, PNG, or JPEG files are allowed"));
+      cb(new Error("Only PDF, TXT, DOCX, JPG, JPEG, PNG, WEBP, GIF, or BMP files are allowed"));
     }
   },
 });
@@ -149,6 +152,9 @@ export async function getDocumentFile(req, res) {
       png: "image/png",
       jpg: "image/jpeg",
       jpeg: "image/jpeg",
+      webp: "image/webp",
+      gif: "image/gif",
+      bmp: "image/bmp",
       docx:
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     };

@@ -22,6 +22,7 @@ const MODEL_NAMES = {
   groq: "GPT-oss",
   glm: "Dots_Studio",
   nemotron: "Nemotron 3.5 Super VL",
+  nemotronUltra: "Nemotron 3 Ultra",
   leanstral: "Leanstral 1.5",
 };
 import { withDocumentContext } from "../service/External/pdfService.js";

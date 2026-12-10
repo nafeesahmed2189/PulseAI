@@ -20,7 +20,10 @@ const modelNames = {
   gemini: "Gemini",
   glm: "Dots Studio",
   nemotron: "Nemotron 3.5 Super VL",
+  nemotronUltra: "Nemotron 3 Ultra",
   leanstral: "Leanstral 1.5",
+  nanoOmni: "Nemotron 3 Nano Omni",
+  superVl: "Nemotron 3.5 Super VL",
 };
 
 const LANGUAGE_LABELS = {
@@ -401,74 +404,100 @@ function ChatCard({ message, isPending = false }) {
   };
 
   if (isUserMessage) {
-    const attachmentExtension = message.attachment?.extension || "FILE";
-    const isPdfAttachment = attachmentExtension === "PDF";
-    const attachmentSize = Number(message.attachment?.size);
-    const formattedAttachmentSize = Number.isFinite(attachmentSize)
-      ? attachmentSize >= 1024 * 1024
-        ? `${(attachmentSize / (1024 * 1024)).toFixed(2)} MB`
-        : `${(attachmentSize / 1024).toFixed(2)} KB`
-      : "";
+    const attachments =
+      Array.isArray(message.attachments) && message.attachments.length
+        ? message.attachments
+        : message.attachment
+          ? [message.attachment]
+          : [];
 
     return (
       <article
         className="flex w-full flex-col items-end"
         aria-label="Your message"
       >
-        {message.attachment && (
-          <div className="mb-3 flex w-[min(100%,360px)] items-center gap-3 rounded-[22px] border border-neutral-200 bg-white px-4 py-3.5 text-left shadow-sm dark:border-neutral-700 dark:bg-[#2a2a2d]">
-            <span
-              className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${
-                isPdfAttachment
-                  ? "bg-[#f24e3e] text-white"
-                  : "bg-neutral-100 text-neutral-600 dark:bg-neutral-700 dark:text-neutral-200"
-              }`}
-            >
-              {isPdfAttachment ? (
-                <FileText aria-hidden="true" className="h-6 w-6" />
-              ) : (
-                <File aria-hidden="true" className="h-6 w-6" />
-              )}
-            </span>
-            <span className="min-w-0 flex-1">
-              <span
-                className="block truncate text-[14px] font-semibold text-neutral-900 dark:text-neutral-100"
-                title={message.attachment.name}
-              >
-                {message.attachment.name}
-              </span>
-              <span
-                className={`mt-0.5 block text-[12px] ${
-                  message.attachment.uploadStatus === "failed"
-                    ? "text-red-600 dark:text-red-400"
-                    : "text-neutral-500 dark:text-neutral-400"
-                }`}
-                aria-live="polite"
-              >
-                {message.attachment.uploadStatus === "failed"
-                  ? "Upload failed"
-                  : message.attachment.uploadStatus === "uploading"
-                    ? `Uploading ${message.attachment.uploadProgress}%`
-                    : `${attachmentExtension}${formattedAttachmentSize ? ` · ${formattedAttachmentSize}` : ""}`}
-              </span>
-              {message.attachment.uploadStatus === "uploading" && (
-                <span
-                  className="mt-2 block h-1 overflow-hidden rounded-full bg-neutral-200 dark:bg-neutral-600"
-                  role="progressbar"
-                  aria-label={`Uploading ${message.attachment.name}`}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-valuenow={message.attachment.uploadProgress}
+        {attachments.length > 0 && (
+          <div className="mb-3 flex w-[min(100%,360px)] flex-col gap-2">
+            {attachments.map((attachment, index) => {
+              const attachmentExtension = attachment.extension || "FILE";
+              const isPdfAttachment = attachmentExtension === "PDF";
+              const attachmentSize = Number(attachment.size);
+              const formattedAttachmentSize = Number.isFinite(attachmentSize)
+                ? attachmentSize >= 1024 * 1024
+                  ? `${(attachmentSize / (1024 * 1024)).toFixed(2)} MB`
+                  : `${(attachmentSize / 1024).toFixed(2)} KB`
+                : "";
+              const imageLabel = attachment.imageNumber
+                ? `Image ${attachment.imageNumber}`
+                : attachments.length > 1
+                  ? `Image ${index + 1}`
+                  : "";
+
+              return (
+                <div
+                  key={`${attachment.name}-${index}`}
+                  className="flex items-center gap-3 rounded-[22px] border border-neutral-200 bg-white px-4 py-3.5 text-left shadow-sm dark:border-neutral-700 dark:bg-[#2a2a2d]"
                 >
                   <span
-                    className="block h-full rounded-full bg-blue-500 transition-[width] duration-150"
-                    style={{
-                      width: `${message.attachment.uploadProgress}%`,
-                    }}
-                  />
-                </span>
-              )}
-            </span>
+                    className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${
+                      isPdfAttachment
+                        ? "bg-[#f24e3e] text-white"
+                        : "bg-neutral-100 text-neutral-600 dark:bg-neutral-700 dark:text-neutral-200"
+                    }`}
+                  >
+                    {isPdfAttachment ? (
+                      <FileText aria-hidden="true" className="h-6 w-6" />
+                    ) : (
+                      <File aria-hidden="true" className="h-6 w-6" />
+                    )}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span
+                      className="block truncate text-[14px] font-semibold text-neutral-900 dark:text-neutral-100"
+                      title={attachment.name}
+                    >
+                      {imageLabel && (
+                        <span className="mr-1.5 text-neutral-500 dark:text-neutral-400">
+                          {imageLabel}
+                        </span>
+                      )}
+                      {attachment.name}
+                    </span>
+                    <span
+                      className={`mt-0.5 block text-[12px] ${
+                        attachment.uploadStatus === "failed"
+                          ? "text-red-600 dark:text-red-400"
+                          : "text-neutral-500 dark:text-neutral-400"
+                      }`}
+                      aria-live="polite"
+                    >
+                      {attachment.uploadStatus === "failed"
+                        ? "Upload failed"
+                        : attachment.uploadStatus === "uploading"
+                          ? `Uploading ${attachment.uploadProgress}%`
+                          : `${attachmentExtension}${formattedAttachmentSize ? ` · ${formattedAttachmentSize}` : ""}`}
+                    </span>
+                    {attachment.uploadStatus === "uploading" && (
+                      <span
+                        className="mt-2 block h-1 overflow-hidden rounded-full bg-neutral-200 dark:bg-neutral-600"
+                        role="progressbar"
+                        aria-label={`Uploading ${attachment.name}`}
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-valuenow={attachment.uploadProgress}
+                      >
+                        <span
+                          className="block h-full rounded-full bg-blue-500 transition-[width] duration-150"
+                          style={{
+                            width: `${attachment.uploadProgress}%`,
+                          }}
+                        />
+                      </span>
+                    )}
+                  </span>
+                </div>
+              );
+            })}
           </div>
         )}
         {content && (

@@ -7,7 +7,8 @@ function Logo({ children }) {
   const isChatOrHome =
     location.pathname.startsWith("/chat") ||
     location.pathname === "/" ||
-    location.pathname.startsWith("/library");
+    location.pathname.startsWith("/library") ||
+    location.pathname.startsWith("/projects");
 
   if (isChatOrHome) {
     return <div className="h-svh w-full overflow-hidden bg-white dark:bg-black">{children}</div>;

@@ -10,8 +10,9 @@ import SignupPage from "./pages/users/signup.jsx";
 import AppearancePage from "./pages/users/appearance.jsx";
 import StartChat from "./pages/startChat.jsx";
 import DocumentPage from "./pages/documentPage.jsx";
+import ProjectsPage from "./pages/projectsPage.jsx";
 
-function App() {
+function App() { 
   return (
     <Logo>
       <Routes>
@@ -67,6 +68,22 @@ function App() {
           element={
             <ProtectedRoute>
               <DocumentPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/projects"
+          element={
+            <ProtectedRoute>
+              <ProjectsPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/projects/:projectId"
+          element={
+            <ProtectedRoute>
+              <ProjectsPage />
             </ProtectedRoute>
           }
         />

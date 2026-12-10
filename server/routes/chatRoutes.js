@@ -22,6 +22,15 @@ import {
   listDocuments,
   uploadDocument,
 } from "../controllers/documentController.js";
+import {
+  chatWithProject,
+  createProject,
+  deleteProject,
+  getProject,
+  handleProjectImageUpload,
+  handleProjectZipUpload,
+  listProjects,
+} from "../controllers/projectController.js";
 
 import { authenticateUser } from "../middleware/authentication.js";
 
@@ -76,5 +85,14 @@ router.get("/documents/:id", getDocument);
 router.get("/documents/:id/file", getDocumentFile);
 router.post("/chat", sendMessage);
 router.post("/documents/extract", handleUpload, uploadDocument);
+router.get("/projects", listProjects);
+router.post("/projects", handleProjectZipUpload, createProject);
+router.get("/projects/:id", getProject);
+router.delete("/projects/:id", deleteProject);
+router.post(
+  "/projects/:id/chat",
+  handleProjectImageUpload,
+  chatWithProject,
+);
 
 export default router;
